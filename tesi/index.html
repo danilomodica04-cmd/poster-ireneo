@@ -53,6 +53,18 @@
   .hint.show{opacity:1}
   .loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--cel);font-size:13px;letter-spacing:.04em;background:var(--bg);z-index:5;transition:opacity .4s}
   .loading.hide{opacity:0;pointer-events:none}
+  /* lente: la doppia pagina aperta, ingrandibile */
+  #zoomBtn{width:auto;padding:0 14px;border-radius:21px;font-size:13px}
+  .zoom{position:fixed;inset:0;z-index:20;background:rgba(233,234,235,.97);display:none;overflow:hidden;touch-action:none}
+  .zoom.open{display:block}
+  .zoom .wrap{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+  .zoom .wrap img{display:block;height:100%;width:auto;user-select:none;-webkit-user-drag:none;background:#fff}
+  .zoom .bar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:12px;
+    padding:10px var(--side) max(14px,env(safe-area-inset-bottom))}
+  .zoom .bar button,.zoom .close{appearance:none;border:1px solid var(--cel);background:var(--bg);color:var(--cel);
+    height:42px;min-width:42px;border-radius:21px;font-size:18px;padding:0 14px;cursor:pointer}
+  .zoom .close{position:absolute;top:max(12px,env(safe-area-inset-top));right:var(--side);font-size:13px}
+  .zoom .tip{position:absolute;max-width:calc(100% - 140px);top:max(20px,env(safe-area-inset-top));left:var(--side);font-size:12px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -74,7 +86,14 @@
   <button id="prev" aria-label="Pagina precedente">&#8592;</button>
   <div id="count">Copertina</div>
   <button id="next" aria-label="Pagina successiva">&#8594;</button>
+  <button id="zoomBtn" aria-label="Ingrandisci per leggere">&#9906; Ingrandisci</button>
 </footer>
+<div class="zoom" id="zoom">
+  <div class="wrap" id="zwrap"></div>
+  <div class="tip">Pizzica o tocca due volte · trascina per muoverti</div>
+  <button class="close" id="zclose">Chiudi</button>
+  <div class="bar"><button id="zout" aria-label="Riduci">&minus;</button><button id="zin" aria-label="Ingrandisci">+</button></div>
+</div>
 <div class="hint" id="hint">Tocca o trascina le pagine per sfogliare</div>
 <div class="loading" id="loading">Apro il libro…</div>
 
@@ -168,6 +187,60 @@
       location.reload();
     }, 250);
   });
+
+
+  // ---- lente ----
+  var zoom = document.getElementById('zoom'), zwrap = document.getElementById('zwrap');
+  var Z = { s: 1, x: 0, y: 0, base: 1, w: 0, h: 0 };
+  function apply() { zwrap.style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.s + ')'; }
+  function clamp() {
+    var W = window.innerWidth, H = window.innerHeight, w = Z.w * Z.s, h = Z.h * Z.s;
+    Z.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, Z.x));
+    Z.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, Z.y));
+  }
+  function zoomAt(ns, cx, cy) {
+    ns = Math.max(Z.base, Math.min(Z.base * 6, ns));
+    Z.x = cx - (cx - Z.x) * ns / Z.s; Z.y = cy - (cy - Z.y) * ns / Z.s; Z.s = ns; clamp(); apply();
+  }
+  function openZoom() {
+    var i = pf.getCurrentPageIndex(), idx;
+    if (i === 0) idx = [0]; else if (i >= files.length - 1) idx = [files.length - 1];
+    else { var l = i % 2 ? i : i - 1; idx = [l, l + 1].filter(function (k) { return k > 0 && k < files.length - 1; }); }
+    zwrap.innerHTML = '';
+    var ph = 1200, pw = 913;
+    idx.forEach(function (k) { var im = new Image(); im.src = 'p/' + files[k] + '.jpg'; im.draggable = false; im.style.height = ph + 'px'; zwrap.appendChild(im); });
+    Z.w = pw * idx.length; Z.h = ph; zwrap.style.width = Z.w + 'px'; zwrap.style.height = ph + 'px';
+    Z.base = Math.min((window.innerWidth - 16) / Z.w, (window.innerHeight - 130) / Z.h);
+    Z.s = Z.base; clamp(); apply();
+    zoom.classList.add('open');
+  }
+  document.getElementById('zoomBtn').onclick = openZoom;
+  document.getElementById('zclose').onclick = function () { zoom.classList.remove('open'); };
+  document.getElementById('zin').onclick = function () { zoomAt(Z.s * 1.6, window.innerWidth / 2, window.innerHeight / 2); };
+  document.getElementById('zout').onclick = function () { zoomAt(Z.s / 1.6, window.innerWidth / 2, window.innerHeight / 2); };
+  zoom.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(Z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+  var pts = {}, last = null, lastTap = 0;
+  zoom.addEventListener('pointerdown', function (e) {
+    if (e.target.tagName === 'BUTTON') return;
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY }; zoom.setPointerCapture(e.pointerId);
+    var now = Date.now();
+    if (Object.keys(pts).length === 1 && now - lastTap < 300) zoomAt(Z.s > Z.base * 1.5 ? Z.base : Z.base * 3, e.clientX, e.clientY);
+    lastTap = now; last = null;
+  });
+  zoom.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return;
+    var p = pts[e.pointerId], ids = Object.keys(pts);
+    if (ids.length === 1) { Z.x += e.clientX - p.x; Z.y += e.clientY - p.y; clamp(); apply(); }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ids.length === 2) {
+      var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (last) zoomAt(Z.s * d / last, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      last = d;
+    }
+  });
+  function up(e) { delete pts[e.pointerId]; last = null; }
+  zoom.addEventListener('pointerup', up); zoom.addEventListener('pointercancel', up);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zoom.classList.remove('open'); });
 
   var first = pages[0].firstChild;
   function ready() {
