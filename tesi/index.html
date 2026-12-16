@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Al di là del mare — Danilo Modica</title>
+<meta name="description" content="Sfoglia la tesi «Al di là del mare»: l'archivio di Ireneo Santangino e l'identità visiva di Psiche. Danilo Modica, Accademia di Belle Arti di Perugia.">
+<meta property="og:title" content="Al di là del mare">
+<meta property="og:description" content="Sfoglia la tesi di Danilo Modica">
+<meta property="og:image" content="p/c1.jpg">
+<meta name="theme-color" content="#e9eaeb">
+<style>
+  :root{
+    --cel:#1f96d3; --ink:#1d1d1b; --bg:#e9eaeb; --mute:#8b8f93;
+    --side: max(16px, env(safe-area-inset-left, 0px));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;
+    -webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;height:100dvh}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    padding:max(14px,env(safe-area-inset-top)) var(--side) 6px;font-size:13px;letter-spacing:.01em;color:var(--cel)}
+  header b{font-weight:500}
+  header span{color:var(--mute)}
+  header a{color:var(--cel);text-decoration:none;border-bottom:1px solid currentColor}
+  .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+    perspective:2200px;padding:8px var(--side)}
+  .tilt{position:relative;--x:0%;transform:translateX(var(--x)) rotateX(9deg);transform-style:preserve-3d;transition:transform .6s ease}
+  .tilt.flat{transform:translateX(var(--x))}
+  /* spessore del libro: la pila di pagine a sinistra e a destra */
+  .edge{position:absolute;top:1.2%;bottom:1.2%;width:var(--w,6px);pointer-events:none;
+    background:repeating-linear-gradient(90deg,#f4f4f2 0 1px,#d9d9d6 1px 2px);
+    box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+  .edge.l{right:100%;border-radius:3px 0 0 3px}
+  .edge.r{left:100%;border-radius:0 3px 3px 0}
+  .shadow{position:absolute;left:var(--sl,4%);right:var(--sr,4%);transition:left .6s,right .6s;bottom:-26px;height:30px;pointer-events:none;
+    background:radial-gradient(ellipse at center,rgba(0,0,0,.28),rgba(0,0,0,0) 70%);filter:blur(4px);transform:translateZ(-40px)}
+  #book{position:relative}
+  .page{background:#fff;overflow:hidden}
+  .page img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;
+    opacity:0;transition:opacity .25s}
+  .page img.ok{opacity:1}
+  .page.dark{background:#1d1d1b}
+  footer{display:flex;align-items:center;justify-content:center;gap:18px;
+    padding:6px var(--side) max(14px,env(safe-area-inset-bottom));font-size:13px;color:var(--mute)}
+  footer button{appearance:none;border:1px solid var(--cel);background:transparent;color:var(--cel);
+    width:42px;height:42px;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
+  footer button:active{background:var(--cel);color:#fff}
+  #count{min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+  .hint{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);
+    background:var(--cel);color:#fff;font-size:12px;padding:7px 12px;border-radius:20px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+  .hint.show{opacity:1}
+  .loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--cel);font-size:13px;letter-spacing:.04em;background:var(--bg);z-index:5;transition:opacity .4s}
+  .loading.hide{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <div><b>Al di là del mare</b> <span>· Danilo Modica</span></div>
+  <a href="https://danilomodica04-cmd.github.io/poster-ireneo/">Poster animati</a>
+</header>
+
+<div class="stage" id="stage">
+  <div class="tilt" id="tilt">
+    <div class="edge l" id="edgeL"></div>
+    <div class="edge r" id="edgeR"></div>
+    <div id="book"></div>
+    <div class="shadow"></div>
+  </div>
+</div>
+
+<footer>
+  <button id="prev" aria-label="Pagina precedente">&#8592;</button>
+  <div id="count">Copertina</div>
+  <button id="next" aria-label="Pagina successiva">&#8594;</button>
+</footer>
+<div class="hint" id="hint">Tocca o trascina le pagine per sfogliare</div>
+<div class="loading" id="loading">Apro il libro…</div>
+
+<script src="js/page-flip.browser.js"></script>
+<script>
+(function () {
+  var N = 372;                                  // pagine interne
+  var files = ['c1', 'c2'];
+  for (var i = 1; i <= N; i++) files.push(('00' + i).slice(-3));
+  files.push('c3', 'c4');                       // 376 facciate: copertina, interno, 372 pagine, interno, quarta
+  var book = document.getElementById('book');
+  var pages = files.map(function (f, k) {
+    var d = document.createElement('div');
+    d.className = 'page';
+    if (k === 0 || k === files.length - 1) d.setAttribute('data-density', 'hard');
+    var img = document.createElement('img');
+    img.alt = k === 0 ? 'Copertina' : k === files.length - 1 ? 'Quarta di copertina' : 'Pagina ' + (k - 1);
+    img.dataset.src = 'p/' + f + '.jpg';
+    img.draggable = false;
+    img.onload = function () { img.classList.add('ok'); };
+    d.appendChild(img);
+    book.appendChild(d);
+    return d;
+  });
+
+  // carica solo le pagine vicine a quella aperta
+  function load(center) {
+    for (var k = Math.max(0, center - 6); k <= Math.min(files.length - 1, center + 8); k++) {
+      var img = pages[k].firstChild;
+      if (!img.src) img.src = img.dataset.src;
+    }
+  }
+  
+  // misura della pagina (190 × 250 mm) in base allo spazio libero dello schermo
+  var st = document.getElementById('stage');
+  var W = st.clientWidth - 48, H = st.clientHeight - 48;
+  var single = W < H * 1.1;
+  var ph = Math.floor(Math.min(H, (single ? W : W / 2) / 0.76));
+  var pw = Math.floor(ph * 0.76);
+  book.style.width = (single ? pw : pw * 2) + 'px';
+  book.style.height = ph + 'px';
+  var start = parseInt((location.hash.match(/p(\d+)/) || [])[1] || '0', 10) || 0;
+  load(start);
+  var pf = new St.PageFlip(book, {
+    width: pw, height: ph, size: 'fixed',
+    showCover: true, usePortrait: single, autoSize: false, startPage: start,
+    maxShadowOpacity: 0.45, drawShadow: true, flippingTime: 750,
+    mobileScrollSupport: false, swipeDistance: 20, showPageCorners: true
+  });
+  pf.loadFromHTML(pages);
+
+  var edgeL = document.getElementById('edgeL'), edgeR = document.getElementById('edgeR');
+  var count = document.getElementById('count'), tilt = document.getElementById('tilt');
+  function update() {
+    var i = pf.getCurrentPageIndex();
+    load(i);
+    var tot = files.length, p = i / (tot - 1);
+    var max = Math.max(4, Math.min(14, book.clientHeight / 45));
+    edgeL.style.setProperty('--w', (p * max).toFixed(1) + 'px');
+    edgeR.style.setProperty('--w', ((1 - p) * max).toFixed(1) + 'px');
+    edgeL.style.display = i === 0 ? 'none' : '';
+    edgeR.style.display = i >= tot - 1 ? 'none' : '';
+    if (i === 0) count.textContent = 'Copertina';
+    else if (i >= tot - 1) count.textContent = 'Quarta di copertina';
+    else if (single || i <= 1) count.textContent = i <= 1 ? 'Risguardo' : 'Pagina ' + (i - 1) + ' / ' + N;
+    else count.textContent = 'Pagine ' + Math.max(1, i - 1) + '–' + Math.min(N, i) + ' / ' + N;
+    // centra il libro chiuso: la copertina da sola sta a destra
+    var closed = !single && (i === 0 || i >= tot - 1);
+    tilt.style.setProperty('--x', closed ? (i === 0 ? '-25%' : '25%') : '0%');
+    tilt.style.setProperty('--sl', closed && i === 0 ? '52%' : '4%');
+    tilt.style.setProperty('--sr', closed && i !== 0 ? '52%' : '4%');
+  }
+  pf.on('flip', update);
+  pf.on('changeOrientation', function () { setTimeout(update, 50); });
+  pf.on('changeState', function (e) { tilt.classList.toggle('flat', e.data === 'user_fold'); });
+  update();
+
+  document.getElementById('prev').onclick = function () { pf.flipPrev(); };
+  document.getElementById('next').onclick = function () { pf.flipNext(); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') pf.flipNext();
+    if (e.key === 'ArrowLeft') pf.flipPrev();
+  });
+  // se lo schermo cambia davvero (rotazione del telefono) il libro si ricompone alla stessa pagina
+  var rT, W0 = window.innerWidth, H0 = window.innerHeight;
+  window.addEventListener('resize', function () {
+    clearTimeout(rT);
+    rT = setTimeout(function () {
+      if (Math.abs(window.innerWidth - W0) < 60 && Math.abs(window.innerHeight - H0) < 160) return;
+      history.replaceState(null, '', '#p' + pf.getCurrentPageIndex());
+      location.reload();
+    }, 250);
+  });
+
+  var first = pages[0].firstChild;
+  function ready() {
+    document.getElementById('loading').classList.add('hide');
+    var h = document.getElementById('hint');
+    setTimeout(function () { h.classList.add('show'); }, 600);
+    setTimeout(function () { h.classList.remove('show'); }, 4200);
+  }
+  if (first.complete && first.naturalWidth) ready(); else { first.addEventListener('load', ready); setTimeout(ready, 4000); }
+})();
+</script>
+</body>
+</html>
