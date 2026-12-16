@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Al di là del mare — Danilo Modica</title>
 <meta name="description" content="Sfoglia la tesi «Al di là del mare»: l'archivio di Ireneo Santangino e l'identità visiva di Psiche. Danilo Modica, Accademia di Belle Arti di Perugia.">
 <meta property="og:title" content="Al di là del mare">
@@ -42,19 +42,19 @@
     opacity:0;transition:opacity .25s}
   .page img.ok{opacity:1}
   .page.dark{background:#1d1d1b}
-  footer{display:flex;align-items:center;justify-content:center;gap:18px;
+  footer{display:flex;align-items:center;justify-content:center;gap:12px;
     padding:6px var(--side) max(14px,env(safe-area-inset-bottom));font-size:13px;color:var(--mute)}
   footer button{appearance:none;border:1px solid var(--cel);background:transparent;color:var(--cel);
     width:42px;height:42px;border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
   footer button:active{background:var(--cel);color:#fff}
-  #count{min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+  #count{min-width:92px;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
   .hint{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);
     background:var(--cel);color:#fff;font-size:12px;padding:7px 12px;border-radius:20px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
   .hint.show{opacity:1}
   .loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--cel);font-size:13px;letter-spacing:.04em;background:var(--bg);z-index:5;transition:opacity .4s}
   .loading.hide{opacity:0;pointer-events:none}
   /* lente: la doppia pagina aperta, ingrandibile */
-  #zoomBtn{width:auto;padding:0 14px;border-radius:21px;font-size:13px}
+  #zoomBtn{width:auto;padding:0 14px;white-space:nowrap;border-radius:21px;font-size:13px}
   .zoom{position:fixed;inset:0;z-index:20;background:rgba(233,234,235,.97);display:none;overflow:hidden;touch-action:none}
   .zoom.open{display:block}
   .zoom .wrap{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;box-shadow:0 10px 40px rgba(0,0,0,.18)}
@@ -65,6 +65,19 @@
     height:42px;min-width:42px;border-radius:21px;font-size:18px;padding:0 14px;cursor:pointer}
   .zoom .close{position:absolute;top:max(12px,env(safe-area-inset-top));right:var(--side);font-size:13px}
   .zoom .tip{position:absolute;max-width:calc(100% - 140px);top:max(20px,env(safe-area-inset-top));left:var(--side);font-size:12px;color:var(--mute)}
+  /* barra per scorrere velocemente tutte le pagine */
+  .scrub{position:relative;padding:4px var(--side) 0}
+  .scrub input{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;touch-action:pan-x}
+  .scrub input::-webkit-slider-runnable-track{height:2px;background:var(--cel)}
+  .scrub input::-moz-range-track{height:2px;background:var(--cel)}
+  .scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--cel);margin-top:-10px;border:3px solid var(--bg)}
+  .scrub input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--cel);border:3px solid var(--bg)}
+  .peek{position:fixed;bottom:calc(120px + env(safe-area-inset-bottom));width:92px;transform:translateX(-50%);
+    display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:6}
+  .peek.on{display:flex}
+  .peek img{width:92px;height:121px;object-fit:cover;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  .peek span{font-size:12px;color:var(--cel);background:var(--bg);padding:2px 8px;border-radius:10px}
+  #stage{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -82,6 +95,8 @@
   </div>
 </div>
 
+<div class="scrub"><input type="range" id="scrub" min="0" max="375" value="0" step="1" aria-label="Scorri le pagine"></div>
+<div class="peek" id="peek"><img id="peekImg" alt=""><span id="peekTxt"></span></div>
 <footer>
   <button id="prev" aria-label="Pagina precedente">&#8592;</button>
   <div id="count">Copertina</div>
@@ -90,11 +105,11 @@
 </footer>
 <div class="zoom" id="zoom">
   <div class="wrap" id="zwrap"></div>
-  <div class="tip">Pizzica o tocca due volte · trascina per muoverti</div>
+  <div class="tip">Pizzica per ingrandire · trascina per muoverti</div>
   <button class="close" id="zclose">Chiudi</button>
   <div class="bar"><button id="zout" aria-label="Riduci">&minus;</button><button id="zin" aria-label="Ingrandisci">+</button></div>
 </div>
-<div class="hint" id="hint">Tocca o trascina le pagine per sfogliare</div>
+<div class="hint" id="hint">Tocca per sfogliare · pizzica per ingrandire</div>
 <div class="loading" id="loading">Apro il libro…</div>
 
 <script src="js/page-flip.browser.js"></script>
@@ -158,8 +173,8 @@
     edgeR.style.display = i >= tot - 1 ? 'none' : '';
     if (i === 0) count.textContent = 'Copertina';
     else if (i >= tot - 1) count.textContent = 'Quarta di copertina';
-    else if (single || i <= 1) count.textContent = i <= 1 ? 'Risguardo' : 'Pagina ' + (i - 1) + ' / ' + N;
-    else count.textContent = 'Pagine ' + Math.max(1, i - 1) + '–' + Math.min(N, i) + ' / ' + N;
+    else if (single || i <= 1) count.textContent = i <= 1 ? 'Risguardo' : (i - 1) + ' / ' + N;
+    else count.textContent = Math.max(1, i - 1) + '–' + Math.min(N, i) + ' / ' + N;
     // centra il libro chiuso: la copertina da sola sta a destra
     var closed = !single && (i === 0 || i >= tot - 1);
     tilt.style.setProperty('--x', closed ? (i === 0 ? '-25%' : '25%') : '0%');
@@ -241,6 +256,50 @@
   function up(e) { delete pts[e.pointerId]; last = null; }
   zoom.addEventListener('pointerup', up); zoom.addEventListener('pointercancel', up);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') zoom.classList.remove('open'); });
+
+  // ---- barra per scorrere veloce ----
+  var scrub = document.getElementById('scrub'), peek = document.getElementById('peek');
+  var peekImg = document.getElementById('peekImg'), peekTxt = document.getElementById('peekTxt');
+  scrub.max = files.length - 1;
+  function label(k) { return k === 0 ? 'Copertina' : k >= files.length - 1 ? 'Quarta' : (k === 1 || k === files.length - 2) ? 'Risguardo' : 'Pag. ' + (k - 1); }
+  function showPeek() {
+    var k = +scrub.value, r = scrub.getBoundingClientRect();
+    var x = r.left + 11 + (r.width - 22) * k / (files.length - 1);
+    peek.style.left = Math.max(54, Math.min(window.innerWidth - 54, x)) + 'px';
+    peekImg.src = 'p/' + files[k] + '.jpg'; peekTxt.textContent = label(k);
+    peek.classList.add('on');
+  }
+  scrub.addEventListener('input', showPeek);
+  scrub.addEventListener('change', function () {
+    var k = +scrub.value; peek.classList.remove('on');
+    load(k); pf.turnToPage(k); update();
+  });
+  ['pointerup', 'touchend', 'blur'].forEach(function (ev) { scrub.addEventListener(ev, function () { setTimeout(function () { peek.classList.remove('on'); }, 200); }); });
+  pf.on('flip', function () { scrub.value = pf.getCurrentPageIndex(); });
+
+  // ---- pizzicando il libro si apre subito la lente e continua a ingrandire ----
+  var stageEl = document.getElementById('stage'), pinch = null;
+  function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  stageEl.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2 && !zoom.classList.contains('open')) {
+      e.preventDefault(); e.stopPropagation();
+      openZoom(); pinch = { d: dist(e.touches), s: Z.s };
+    }
+  }, { passive: false, capture: true });
+  window.addEventListener('touchmove', function (e) {
+    if (!pinch || e.touches.length < 2) return;
+    e.preventDefault();
+    var t = e.touches;
+    zoomAt(pinch.s * dist(t) / pinch.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+  }, { passive: false });
+  window.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
+  // niente zoom del browser (Safari): lo fa la lente
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  // sul computer: Ctrl/⌘ + rotellina sul libro apre la lente
+  stageEl.addEventListener('wheel', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault(); openZoom(); zoomAt(Z.s * 1.4, e.clientX, e.clientY);
+  }, { passive: false });
 
   var first = pages[0].firstChild;
   function ready() {
