@@ -110,8 +110,8 @@
   
   // misura della pagina (190 × 250 mm) in base allo spazio libero dello schermo
   var st = document.getElementById('stage');
-  var W = st.clientWidth - 48, H = st.clientHeight - 48;
-  var single = W < H * 1.1;
+  var W = st.clientWidth - (window.innerWidth < 600 ? 28 : 48), H = st.clientHeight - 48;
+  var single = false;   // sempre doppia pagina, anche sul telefono
   var ph = Math.floor(Math.min(H, (single ? W : W / 2) / 0.76));
   var pw = Math.floor(ph * 0.76);
   book.style.width = (single ? pw : pw * 2) + 'px';
